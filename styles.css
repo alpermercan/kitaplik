@@ -272,3 +272,6 @@ select { height: 34px; border: 1px solid var(--line); border-radius: 8px; backgr
 .sync-form input { flex: 1; width: auto; min-width: 0; height: 38px; font-size: 16px; }
 .sync-form button { height: 38px; }
 .sync-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Sayfa çizilince yer tutucu numarayı gizle */
+.page canvas, .sheetpage canvas { position: relative; z-index: 1; }
