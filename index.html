@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kitaplık</title>
+<meta name="theme-color" content="#EEF1EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1512" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kitaplık">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap">
+<link rel="stylesheet" href="styles.css?v=4">
+</head>
+<body>
+
+<!-- KÜTÜPHANE -->
+<div id="library" class="library">
+  <header class="masthead">
+    <div class="masthead-row">
+      <h1 class="wordmark">Kitaplık</h1>
+      <button id="settings-btn" class="icon-btn" aria-label="Ayarlar ve indirilenler">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      </button>
+    </div>
+    <p id="stats" class="stats">Katalog yükleniyor…</p>
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+      <input id="search" type="search" placeholder="Kitap veya yazar ara" autocomplete="off" spellcheck="false" enterkeyhint="search">
+    </label>
+  </header>
+
+  <main id="content" class="content"></main>
+</div>
+
+<!-- OKUYUCU -->
+<div id="reader" class="reader" hidden>
+  <div id="reader-top" class="reader-bar reader-top">
+    <button id="r-back" class="icon-btn" aria-label="Kitaplığa dön">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="r-title">
+      <strong id="r-title"></strong>
+      <span id="r-author"></span>
+    </div>
+    <button id="r-mode" class="icon-btn" aria-label="Okuma düzeni"></button>
+    <button id="r-theme" class="icon-btn" aria-label="Sayfa rengi"></button>
+    <button id="r-more" class="icon-btn" aria-label="Diğer ayarlar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>
+    </button>
+  </div>
+
+  <div id="r-menu" class="r-menu" hidden>
+    <div class="r-menu-row">
+      <span>Yakınlaştır</span>
+      <div class="seg">
+        <button id="z-out" aria-label="Uzaklaştır">−</button>
+        <button id="z-reset" class="z-val">100%</button>
+        <button id="z-in" aria-label="Yakınlaştır">+</button>
+      </div>
+    </div>
+    <label class="r-menu-row toggle" id="row-spread"><span>Çift sayfa</span><input type="checkbox" id="opt-spread"></label>
+    <label class="r-menu-row toggle" id="row-rtl"><span>Sağdan sola (manga)</span><input type="checkbox" id="opt-rtl"></label>
+    <form id="goto-form" class="r-menu-row">
+      <span>Sayfaya git</span>
+      <div class="goto"><input id="goto" type="number" inputmode="numeric" min="1"><button>Git</button></div>
+    </form>
+  </div>
+
+  <div id="viewport" class="viewport" tabindex="-1">
+    <div id="pages" class="pages"></div>
+    <div id="spread" class="spread" hidden></div>
+  </div>
+
+  <div id="reader-bottom" class="reader-bar reader-bottom">
+    <input id="r-slider" type="range" min="1" value="1" aria-label="Sayfa">
+    <span id="r-page" class="r-page">–</span>
+  </div>
+
+  <div id="loader" class="loader" hidden>
+    <div class="loader-card">
+      <p id="ld-title" class="ld-title"></p>
+      <div class="bar"><i id="ld-bar"></i></div>
+      <p id="ld-text" class="ld-text"></p>
+      <button id="ld-cancel" class="btn-ghost">Vazgeç</button>
+    </div>
+  </div>
+</div>
+
+<!-- AYARLAR -->
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-labelledby="sheet-h">
+    <div class="sheet-head">
+      <h2 id="sheet-h">Cihazdaki kitaplar</h2>
+      <button id="sheet-close" class="icon-btn" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <p id="cache-info" class="sheet-text"></p>
+    <label class="r-menu-row"><span>Saklama sınırı</span>
+      <select id="cache-limit">
+        <option value="1">1 GB</option>
+        <option value="2">2 GB</option>
+        <option value="5">5 GB</option>
+        <option value="10">10 GB</option>
+      </select>
+    </label>
+    <p class="sheet-text small">Bir kez açtığın kitap cihazda saklanır, sonraki açılışta internetsiz de açılır. Sınır dolunca en uzun süredir açılmayan kitap silinir.</p>
+    <button id="cache-clear" class="btn-ghost danger">Cihazdaki kitapları sil</button>
+    <p id="cache-confirm" class="sheet-text small" hidden></p>
+    <hr>
+    <p class="sheet-text small">Kitaplar Yandex Disk'teki herkese açık klasörden okunur. Katalog tarihi: <span id="cat-date">–</span></p>
+  </div>
+</div>
+
+<script src="vendor/pdfjs/pdf.min.js"></script>
+<script src="app.js?v=4"></script>
+</body>
+</html>
