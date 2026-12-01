@@ -104,7 +104,7 @@ async function downloadHref(path) {
   const u = new URL(API + '/download');
   u.searchParams.set('public_key', lib.publicKey);
   u.searchParams.set('path', path);
-  const r = await fetch(u);
+  const r = await fetch(u, { referrerPolicy: 'no-referrer' });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.href) {
     if (j.error === 'DiskResourceDownloadLimitExceededError')
@@ -117,7 +117,8 @@ async function downloadHref(path) {
 
 async function fetchBook(book, onProgress, signal) {
   const href = await downloadHref(book.path);
-  const res = await fetch(href, { signal });
+  // Yandex başka sitelerden gelen Referer'ı görünce indirmeyi 403 ile reddediyor
+  const res = await fetch(href, { signal, referrerPolicy: 'no-referrer' });
   if (!res.ok) throw new Error('Dosya indirilemedi (HTTP ' + res.status + ').');
   const total = +res.headers.get('content-length') || book.size;
   if (!res.body) { const b = await res.blob(); onProgress(total, total); return b; }

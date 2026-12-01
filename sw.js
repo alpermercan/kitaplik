@@ -1,5 +1,5 @@
 // Uygulama kabuğunu çevrimdışı açılabilsin diye saklar. Kitap dosyaları app.js içinde ayrı bir önbellekte tutulur.
-const SHELL = 'kitaplik-shell-v1';
+const SHELL = 'kitaplik-shell-v2';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'catalog.json', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-512.png', 'vendor/pdfjs/pdf.min.js', 'vendor/pdfjs/pdf.worker.min.js'];
 
