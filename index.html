@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap">
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -28,6 +28,7 @@
       <h1 class="wordmark">Kitaplık</h1>
       <button id="settings-btn" class="icon-btn" aria-label="Ayarlar ve indirilenler">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+        <i id="sync-dot" class="sync-dot" title="Eşitleme açık" hidden></i>
       </button>
     </div>
     <p id="stats" class="stats">Katalog yükleniyor…</p>
@@ -98,9 +99,29 @@
 <div id="sheet" class="sheet" hidden>
   <div class="sheet-card" role="dialog" aria-labelledby="sheet-h">
     <div class="sheet-head">
-      <h2 id="sheet-h">Cihazdaki kitaplar</h2>
+      <h2 id="sheet-h">Ayarlar</h2>
       <button id="sheet-close" class="icon-btn" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
+    <h3 class="sheet-sub">Cihazlar arası eşitleme</h3>
+    <p id="sync-status" class="sheet-text"></p>
+    <div id="sync-off">
+      <p class="sheet-text small">Kaldığın sayfa Mac ve telefon arasında, GitHub hesabındaki gizli bir notta (gist) eşitlenir. Her cihazda bir kez yapılır:</p>
+      <ol class="sheet-steps">
+        <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Kitapl%C4%B1k%20e%C5%9Fitleme" target="_blank" rel="noopener">GitHub'da anahtar oluştur</a> sayfasını aç. Sadece <b>gist</b> kutusu işaretli gelir.</li>
+        <li>Süreyi seç, en alttaki <b>Generate token</b>'a bas.</li>
+        <li><code>ghp_</code> ile başlayan anahtarı kopyalayıp buraya yapıştır.</li>
+      </ol>
+      <form id="sync-form" class="goto sync-form">
+        <input id="sync-token" type="password" autocomplete="off" spellcheck="false" placeholder="ghp_…" aria-label="GitHub anahtarı">
+        <button>Bağla</button>
+      </form>
+    </div>
+    <div id="sync-on" class="sync-actions" hidden>
+      <button id="sync-now" class="btn-ghost" type="button">Şimdi eşitle</button>
+      <button id="sync-off-btn" class="btn-ghost danger" type="button">Bu cihazda kapat</button>
+    </div>
+    <hr>
+    <h3 class="sheet-sub">Cihazdaki kitaplar</h3>
     <p id="cache-info" class="sheet-text"></p>
     <label class="r-menu-row"><span>Saklama sınırı</span>
       <select id="cache-limit">
@@ -119,6 +140,6 @@
 </div>
 
 <script src="vendor/pdfjs/pdf.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

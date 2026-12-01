@@ -343,6 +343,7 @@ async function startReader(book) {
   if (R.book === book && R.pdf) return;
   await closeReader(true);
   R.book = book;
+  const syncing = sync.token ? Promise.race([syncNow(), new Promise((r) => setTimeout(r, 3000))]) : null;
   const bp = bookPrefs(book);
   if (bp.rtl != null) R.prefs.rtl = bp.rtl;
   if (bp.mode) R.prefs.mode = bp.mode;
@@ -388,6 +389,8 @@ async function startReader(book) {
     const first = await pdf.getPage(1);
     const vp1 = first.getViewport({ scale: 1 });
     R.sizes = new Array(R.n).fill(vp1.height / vp1.width);
+    if (syncing) { $('#ld-text').textContent = 'Kaldığın yer kontrol ediliyor…'; await syncing; }
+    if (R.book !== book) return;
     const pr = progress[book.path];
     R.page = pr ? Math.min(pr.p, R.n) : 1;
     $('#r-slider').max = R.n;
@@ -395,7 +398,8 @@ async function startReader(book) {
     loader.hidden = true;
     layout();
     if (!pr || !store.get(thumbKey(book.path), null)) makeThumb(first, book);
-    savePosition();
+    // İlk açılış: rafa ekle, ama "f" (henüz sayfa çevrilmedi) işaretiyle; eşitlemede başka cihazın gerçek ilerlemesini ezmesin
+    if (!pr) { progress[book.path] = { p: R.page, n: R.n, t: Date.now(), f: 1 }; saveProgress(); }
   } catch (e) {
     if (e.name === 'AbortError') return;
     console.error(e);
@@ -563,10 +567,16 @@ let posTimer;
 function savePositionSoon() { clearTimeout(posTimer); posTimer = setTimeout(savePosition, 400); }
 function savePosition() {
   if (!R.book || !R.n) return;
+  const old = progress[R.book.path];
+  if (old && old.p === R.page) return;   // sayfa değişmediyse zamanı oynatma
   progress[R.book.path] = { p: R.page, n: R.n, t: Date.now() };
-  const keys = Object.keys(progress);
-  if (keys.length > 300) { keys.sort((a, b) => progress[a].t - progress[b].t).slice(0, keys.length - 300).forEach((k) => delete progress[k]); }
+  trimProgress();
   saveProgress();
+  syncSoon();
+}
+function trimProgress() {
+  const keys = Object.keys(progress);
+  if (keys.length > 300) keys.sort((a, b) => progress[a].t - progress[b].t).slice(0, keys.length - 300).forEach((k) => delete progress[k]);
 }
 async function makeThumb(page, book) {
   try {
@@ -667,12 +677,135 @@ window.addEventListener('resize', () => {
     lastW = w; lastH = hh; layout();
   }, 200);
 });
-window.addEventListener('pagehide', savePosition);
-document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(); });
+window.addEventListener('pagehide', () => { savePosition(); syncNow(true); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { savePosition(); syncNow(true); return; }
+  // Uygulamaya geri dönüldü: başka cihazda okunanları çek (okurken sayfayı zıplatmaz)
+  if (sync.token && Date.now() - sync.last > 20000) syncNow().then((ch) => { if (ch && R.el.hidden) renderLibrary(); });
+});
+
+/* ================= CİHAZLAR ARASI EŞİTLEME (GitHub Gist) ================= */
+// Okuma ilerlemesi kullanıcının GitHub hesabındaki gizli bir gist'te durur. Anahtar sadece bu cihazda saklanır.
+const SYNC_FILE = 'kitaplik-ilerleme.json';
+const sync = { token: store.get('syncToken', ''), gist: store.get('syncGist', ''), last: store.get('syncLast', 0), busy: null, error: '', timer: 0 };
+
+async function gh(path, opts = {}) {
+  const r = await fetch('https://api.github.com' + path, {
+    ...opts, cache: 'no-store', referrerPolicy: 'no-referrer',
+    headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + sync.token, ...(opts.body ? { 'Content-Type': 'application/json' } : {}) },
+  });
+  if (!r.ok) {
+    const err = new Error(
+      r.status === 401 ? 'GitHub anahtarı geçersiz ya da süresi dolmuş. Yeni anahtar oluşturup tekrar bağla.'
+      : r.status === 403 ? 'Anahtarın gist yetkisi yok veya GitHub istek sınırı doldu. Anahtarı oluştururken "gist" kutusunu işaretle.'
+      : 'GitHub yanıt vermedi (' + r.status + ').');
+    err.status = r.status; throw err;
+  }
+  return r.status === 204 ? null : r.json();
+}
+async function findOrCreateGist() {
+  for (let page = 1; page <= 10; page++) {
+    const list = await gh(`/gists?per_page=100&page=${page}`);
+    const g = list.find((x) => x.files && x.files[SYNC_FILE]);
+    if (g) return g.id;
+    if (list.length < 100) break;
+  }
+  const g = await gh('/gists', { method: 'POST', body: JSON.stringify({
+    public: false, description: 'Kitaplık okuma ilerlemesi',
+    files: { [SYNC_FILE]: { content: JSON.stringify({ v: 1, progress: {} }) } },
+  }) });
+  return g.id;
+}
+// İki kaydı karşılaştır: sadece açılmış ("f") kayıt gerçek ilerlemeyi ezmez, yoksa en yenisi kazanır
+function better(a, b) {
+  if (!a) return b; if (!b) return a;
+  if (a.f && !b.f) return b; if (b.f && !a.f) return a;
+  return b.t > a.t ? b : a;
+}
+function mergeRemote(remote) {
+  let changed = false;
+  for (const [p, e] of Object.entries(remote || {})) {
+    if (!e || typeof e.p !== 'number' || typeof e.t !== 'number') continue;
+    const win = better(progress[p], e);
+    if (win !== progress[p]) { progress[p] = { p: e.p, n: e.n, t: e.t, ...(e.f ? { f: 1 } : {}) }; changed = true; }
+  }
+  if (changed) { trimProgress(); saveProgress(); }
+  return changed;
+}
+function syncSoon() { if (!sync.token) return; clearTimeout(sync.timer); sync.timer = setTimeout(() => syncNow(), 8000); }
+// Çeker, birleştirir, gerekiyorsa geri yazar. Yerel ilerleme değiştiyse true döner.
+function syncNow(leaving) {
+  if (!sync.token) return Promise.resolve(false);
+  if (sync.busy) return sync.busy;
+  clearTimeout(sync.timer);
+  sync.busy = (async () => {
+    try {
+      if (!sync.gist) { sync.gist = await findOrCreateGist(); store.set('syncGist', sync.gist); }
+      let g;
+      try { g = await gh('/gists/' + sync.gist); }
+      catch (e) {
+        if (e.status !== 404) throw e;
+        sync.gist = await findOrCreateGist(); store.set('syncGist', sync.gist);   // gist silinmiş: yeniden bul ya da oluştur
+        g = await gh('/gists/' + sync.gist);
+      }
+      const f = g.files && g.files[SYNC_FILE];
+      let remote = {};
+      if (f) {
+        const txt = f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store', referrerPolicy: 'no-referrer' })).text() : f.content;
+        try { remote = JSON.parse(txt || '{}').progress || {}; } catch { remote = {}; }
+      }
+      const changed = mergeRemote(remote);
+      const needPush = Object.entries(progress).some(([p, e]) => better(remote[p], e) !== remote[p]);
+      if (needPush) {
+        await gh('/gists/' + sync.gist, { method: 'PATCH', keepalive: !!leaving, body: JSON.stringify({
+          files: { [SYNC_FILE]: { content: JSON.stringify({ v: 1, updated: new Date().toISOString(), progress }) } },
+        }) });
+      }
+      sync.last = Date.now(); store.set('syncLast', sync.last); sync.error = '';
+      return changed;
+    } catch (e) {
+      console.warn('Eşitleme', e);
+      sync.error = e.status ? e.message : 'İnternet yok gibi görünüyor; bağlantı gelince tekrar denenecek.';
+      return false;
+    } finally { sync.busy = null; updateSyncStatus(); }
+  })();
+  return sync.busy;
+}
+function updateSyncStatus() {
+  const on = !!sync.token;
+  $('#sync-on').hidden = !on; $('#sync-off').hidden = on;
+  const st = $('#sync-status');
+  st.classList.toggle('err', !!sync.error);
+  if (!on) st.textContent = 'Kapalı. Kaldığın sayfa sadece bu cihazda tutuluyor.';
+  else if (sync.error) st.textContent = sync.error;
+  else if (sync.busy) st.textContent = 'Eşitleniyor…';
+  else if (sync.last) st.textContent = 'Açık. Son eşitleme: ' + new Date(sync.last).toLocaleString('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.';
+  else st.textContent = 'Açık.';
+  $('#sync-dot').hidden = !on || !!sync.error;
+}
+$('#sync-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const tok = $('#sync-token').value.trim();
+  if (!tok) return;
+  sync.token = tok; sync.gist = ''; sync.error = '';
+  $('#sync-status').textContent = 'Bağlanıyor…';
+  const ok = await syncNow().then(() => !sync.error);
+  if (ok) { store.set('syncToken', tok); $('#sync-token').value = ''; }
+  else { sync.token = ''; store.del('syncGist'); }
+  updateSyncStatus();
+  if (!ok) $('#sync-status').textContent = sync.error, $('#sync-status').classList.add('err');
+});
+$('#sync-now').addEventListener('click', async () => { $('#sync-status').textContent = 'Eşitleniyor…'; await syncNow(); });
+$('#sync-off-btn').addEventListener('click', () => {
+  sync.token = ''; sync.gist = ''; sync.error = '';
+  ['syncToken', 'syncGist', 'syncLast'].forEach((k) => store.del(k));
+  updateSyncStatus();
+});
 
 /* ================= AYARLAR ================= */
 async function openSheet() {
   $('#sheet').hidden = false;
+  updateSyncStatus();
   $('#cache-limit').value = String(store.get('cacheLimitGB', 2));
   $('#cat-date').textContent = new Date(lib.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
   $('#cache-confirm').hidden = true; $('#cache-clear').dataset.armed = '';
@@ -709,6 +842,8 @@ $('#cache-clear').addEventListener('click', async (e) => {
     const authors = lib.collections.reduce((s, c) => s + c.authors.length, 0);
     $('#stats').textContent = `${nf.format(lib.books.length)} kitap · ${nf.format(authors)} yazar · ${fmtSize(total)}`;
     applyView(hashToView());
+    updateSyncStatus();
+    if (sync.token && view.name !== 'read') syncNow().then((ch) => { if (ch && R.el.hidden) renderLibrary(); });
   } catch (e) {
     $('#stats').textContent = 'Katalog yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.';
     console.error(e);

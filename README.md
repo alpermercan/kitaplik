@@ -6,6 +6,10 @@ Yandex Disk'teki PDF arşivini gezmek ve okumak için kişisel bir web uygulamas
 - Açılan kitap cihazda saklanır (sınır ayarlardan değişir), okuma ilerlemesi cihazda tutulur.
 - PDF'ler [pdf.js](https://mozilla.github.io/pdf.js/) ile çizilir (`vendor/pdfjs`, 3.11.174).
 
+## Cihazlar arası eşitleme
+
+Ayarlar → *Cihazlar arası eşitleme*. Sadece `gist` yetkisi olan bir GitHub anahtarı her cihaza bir kez yapıştırılır; kaldığın sayfa GitHub hesabındaki gizli `kitaplik-ilerleme.json` gist'inde tutulur. Anahtar yalnızca o cihazın tarayıcısında saklanır. Anahtarı girmeyen biri (örneğin linki paylaştığın bir arkadaş) uygulamayı yine kullanır, ilerlemesi kendi cihazında kalır.
+
 ## Kataloğu yenilemek
 
 Yandex'e kitap eklenince veya silinince:

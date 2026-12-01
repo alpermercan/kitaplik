@@ -259,3 +259,16 @@ select { height: 34px; border: 1px solid var(--line); border-radius: 8px; backgr
   .book-row .bm { grid-column: 2; text-align: left; margin-top: -8px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+
+/* Eşitleme */
+#settings-btn { position: relative; }
+.sync-dot { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+.sheet-card { max-height: 92vh; overflow-y: auto; }
+.sheet-sub { font: 600 12px/1.2 var(--f-ui); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 4px; }
+#sync-status.err { color: var(--danger); }
+.sheet-steps { margin: 6px 0 12px; padding-left: 20px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+.sheet-steps a { color: var(--accent); font-weight: 600; }
+.sheet-steps code { font-size: 12px; }
+.sync-form input { flex: 1; width: auto; min-width: 0; height: 38px; font-size: 16px; }
+.sync-form button { height: 38px; }
+.sync-actions { display: flex; gap: 8px; flex-wrap: wrap; }
