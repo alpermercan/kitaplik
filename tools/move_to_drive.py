@@ -105,7 +105,17 @@ def start_rcd():
     sys.exit("rclone başlatılamadı")
 
 
+def single_instance():
+    """Aynı anda iki taşıma çalışırsa aynı kitaplar iki kez yüklenir; ikinciyi durdur."""
+    me = os.getpid()
+    r = subprocess.run(["pgrep", "-f", "tools/move_to_drive.py"], capture_output=True, text=True)
+    others = [int(x) for x in r.stdout.split() if int(x) != me and int(x) != os.getppid()]
+    if others:
+        sys.exit("Taşıma zaten çalışıyor (işlem " + ", ".join(map(str, others)) + "). İkinci kez başlatılmadı.")
+
+
 def main():
+    single_instance()
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0, help="sadece ilk N dosya (deneme için)")
     ap.add_argument("--workers", type=int, default=4)
