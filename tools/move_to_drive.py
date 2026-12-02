@@ -106,12 +106,14 @@ def start_rcd():
 
 
 def single_instance():
-    """Aynı anda iki taşıma çalışırsa aynı kitaplar iki kez yüklenir; ikinciyi durdur."""
-    me = os.getpid()
-    r = subprocess.run(["pgrep", "-f", "tools/move_to_drive.py"], capture_output=True, text=True)
-    others = [int(x) for x in r.stdout.split() if int(x) != me and int(x) != os.getppid()]
-    if others:
-        sys.exit("Taşıma zaten çalışıyor (işlem " + ", ".join(map(str, others)) + "). İkinci kez başlatılmadı.")
+    """Aynı anda iki taşıma çalışırsa aynı kitaplar iki kez yüklenir; kilit dosyasıyla ikinciyi durdur."""
+    import fcntl
+    global _lock
+    _lock = open(os.path.join(os.path.expanduser("~"), ".kitaplik-tasima.lock"), "w")
+    try:
+        fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("Taşıma zaten çalışıyor. İkinci kez başlatılmadı.")
 
 
 def main():
